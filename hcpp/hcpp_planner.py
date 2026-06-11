@@ -35,7 +35,8 @@ class CoverageTask:
       adj - 相邻单元 ID 列表 (共享公共边界)
     """
     __slots__ = ('id', 'px', 'pu', 'pd', 'adj', 'completed',
-                 'visited_segments', 'r1', 'split_flag')
+                 'visited_segments', 'r1', 'split_flag',
+                 '_obstructed_segments')
 
     def __init__(self, task_id, px, pu, pd, adj=None, r1=10):
         self.id = task_id
@@ -48,6 +49,8 @@ class CoverageTask:
         # 跟踪机器人实际访问过的中线y范围 [(y_start, y_end), ...]
         self.visited_segments = []
         self.split_flag = False  # 标记是否已被拆分
+        # 中线上被障碍物占据的 y 范围（不需要覆盖）
+        self._obstructed_segments = []
 
     def __repr__(self):
         return (f"CT(id={self.id}, px={self.px}, "
@@ -102,7 +105,7 @@ class CoverageTask:
         self.visited_segments = merged
 
     def _check_completion(self):
-        """当所有中线 y 都被访问过时，标记完成 (100% 覆盖)"""
+        """当所有非障碍物的中线 y 都被访问过时，标记完成 (100% 覆盖)"""
         y_min, y_max = self.y_range()
         covered_y = 0
         for s, e in self.visited_segments:
@@ -111,7 +114,19 @@ class CoverageTask:
             if ce >= cs:
                 covered_y += (ce - cs + 1)
         total_y = y_max - y_min + 1
-        self.completed = (covered_y >= total_y)
+        # 排除障碍物占据的 y 坐标（这些不可能被覆盖）
+        obstructed_y = 0
+        if hasattr(self, '_obstructed_segments'):
+            for os_s, os_e in self._obstructed_segments:
+                obs_s = max(os_s, y_min)
+                obs_e = min(os_e, y_max)
+                if obs_e >= obs_s:
+                    obstructed_y += (obs_e - obs_s + 1)
+        effective_total = total_y - obstructed_y
+        if effective_total <= 0:
+            self.completed = True
+        else:
+            self.completed = (covered_y >= effective_total)
 
     def get_uncovered_segments(self):
         """返回单元内未覆盖的 y 范围列表 [(start, end), ...]"""
@@ -491,58 +506,114 @@ class HCPPPlanner:
 
     def _walk_around_perimeter_obstacle(self, obs_x, obs_y):
         """
-        外围有障碍物格子时，沿内侧绕行。
-        从当前robot位置出发，沿障碍物内侧走，直到越过障碍回到外围。
+        外围有障碍物格子时，沿障碍物内侧边界紧贴绕行（右手法则）。
+        从当前robot位置出发，沿障碍物边界走，保持障碍物在右手侧（地图外侧），
+        直到越过障碍区域回到外围自由格子。
         所有走过的格子视作覆盖。
+
+        关键原则：
+        - 使用右手法则紧贴障碍物边界
+        - 障碍物在"外侧"（地图边缘方向），机器人在内侧绕行
+        - 每步优先保持与障碍物相邻（距离=1）
         """
         gm = self.grid_map
-        dirs_4 = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+        dirs_4 = [(0, -1), (1, 0), (0, 1), (-1, 0)]  # N, E, S, W
         cx, cy = self.rx, self.ry
 
-        # 确定方向：远离障碍物方向
-        for _ in range(200):
-            # 优先朝外围方向走，但绕开障碍物
-            # 找到可通行的内侧邻居
-            candidates = []
-            for dx, dy in dirs_4:
+        # 确定障碍物相对于当前位置的方向
+        dx_to_obs = obs_x - cx
+        dy_to_obs = obs_y - cy
+
+        # 初始朝向: 垂直于障碍物方向，使障碍物保持在右手侧（外侧）
+        # 右手法则: 障碍物在右 → 面向 (obs_dir - 1) % 4
+        obs_dir = -1
+        for d, (dx, dy) in enumerate(dirs_4):
+            if dx == dx_to_obs and dy == dy_to_obs:
+                obs_dir = d
+                break
+        if obs_dir < 0:
+            # fallback: 根据最大分量推断
+            if abs(dx_to_obs) >= abs(dy_to_obs):
+                obs_dir = 1 if dx_to_obs > 0 else 3
+            else:
+                obs_dir = 2 if dy_to_obs > 0 else 0
+
+        # 障碍物在右手侧 → 面向左转90度
+        cur_dir = (obs_dir - 1) % 4
+
+        visited_local = {(cx, cy)}
+        max_steps = 500
+
+        for _ in range(max_steps):
+            moved = False
+            # 右手法则: 优先右转→直行→左转→后退
+            for turn in [1, 0, -1, 2]:
+                new_dir = (cur_dir + turn) % 4
+                dx, dy = dirs_4[new_dir]
                 nx, ny = cx + dx, cy + dy
+
                 if not gm.is_valid(nx, ny):
                     continue
                 if gm.is_obstacle(nx, ny):
                     continue
-                # 优先选择不是外围的（内侧走）但也不能太靠内
+                if (nx, ny) in visited_local:
+                    continue  # 防止在局部兜圈
+
+                # 检查新位置是否紧贴障碍物（优先保持与障碍物相邻）
+                is_adj_to_obs = False
+                for odx, ody in dirs_4:
+                    adj_x, adj_y = nx + odx, ny + ody
+                    if not gm.is_valid(adj_x, adj_y) or gm.is_obstacle(adj_x, adj_y):
+                        is_adj_to_obs = True
+                        break
+
+                # 在地图边界上的外围格子（非障碍物）也可以走
                 is_perimeter = (nx == 0 or nx == gm.width - 1 or
                                 ny == 0 or ny == gm.height - 1)
-                candidates.append((nx, ny, is_perimeter))
+                is_free_perimeter = is_perimeter and not gm.is_obstacle(nx, ny)
 
-            if not candidates:
-                break
+                # 优先选择紧贴障碍物的格子；其次选外围自由格子
+                if is_adj_to_obs or is_free_perimeter:
+                    cx, cy = nx, ny
+                    cur_dir = new_dir
+                    visited_local.add((cx, cy))
+                    self.rx, self.ry = cx, cy
+                    self.grid_map.set_covered(cx, cy)
+                    self.path.append((cx, cy))
+                    self._visited_cells.add((cx, cy))
+                    self._sense()
+                    moved = True
+                    break
 
-            # 优先选外侧但非障碍的
-            perimeter_cands = [(x, y) for x, y, p in candidates if p
-                               and not gm.is_obstacle(x, y)]
-            inner_cands = [(x, y) for x, y, p in candidates if not p]
+            if not moved:
+                # 放宽条件：找任意非障碍、非回头的邻居
+                for d in range(4):
+                    dx, dy = dirs_4[d]
+                    nx, ny = cx + dx, cy + dy
+                    if (gm.is_valid(nx, ny) and not gm.is_obstacle(nx, ny)
+                            and (nx, ny) not in visited_local):
+                        cx, cy = nx, ny
+                        cur_dir = d
+                        visited_local.add((cx, cy))
+                        self.rx, self.ry = cx, cy
+                        self.grid_map.set_covered(cx, cy)
+                        self.path.append((cx, cy))
+                        self._visited_cells.add((cx, cy))
+                        self._sense()
+                        moved = True
+                        break
 
-            if perimeter_cands:
-                nx, ny = perimeter_cands[0]
-            elif inner_cands:
-                nx, ny = inner_cands[0]
-            else:
-                break
+            if not moved:
+                break  # 彻底卡住
 
-            cx, cy = nx, ny
-            self.rx, self.ry = cx, cy
-            self.grid_map.set_covered(cx, cy)
-            self.path.append((cx, cy))
-            self._visited_cells.add((cx, cy))
-            self._sense()
-
-            # 检查是否已经越过障碍区域回到外围
+            # 终止条件：到达外围自由格子且已离开原障碍区域
             is_perimeter = (cx == 0 or cx == gm.width - 1 or
                             cy == 0 or cy == gm.height - 1)
             if is_perimeter and not gm.is_obstacle(cx, cy):
-                # 到达外围且不是障碍
-                break
+                # 检查是否已经越过障碍物（当前位置与障碍物有一定距离）
+                dist_to_obs = abs(cx - obs_x) + abs(cy - obs_y)
+                if dist_to_obs >= 3 or len(visited_local) >= 10:
+                    break
 
     # -------------------------------------------------------------------------
     # 障碍绕行 (Obstacle Go-Around)
@@ -550,41 +621,69 @@ class HCPPPlanner:
     # 绕行结束后停在起始格子的邻居格子（起始格子已覆盖）
     # -------------------------------------------------------------------------
 
-    def _go_around_obstacle(self, start_gx, start_gy):
+    def _go_around_obstacle(self, start_gx, start_gy, obs_gx=None, obs_gy=None):
         """
         沿障碍物边界绕行一周（右手法则）。
         从 (start_gx, start_gy) 出发（该格已覆盖），
         绕障碍一圈后在 start 的邻居格停下。
         所有经过的格子标记为COVERED。
         返回绕行路径（格子列表）。
+
+        参数:
+            start_gx, start_gy: 机器人当前位置（已覆盖）
+            obs_gx, obs_gy: (可选) 已知的障碍物格子，用于确定障碍物方向
         """
         gm = self.grid_map
         dirs_4 = [(0, -1), (1, 0), (0, 1), (-1, 0)]  # N, E, S, W
 
-        # 找到障碍物方向（start紧邻的障碍物）
+        # 确定障碍物方向：
+        # 优先使用明确的障碍物格子，其次寻找start紧邻的障碍物
         initial_obs_dir = -1
-        for d, (dx, dy) in enumerate(dirs_4):
-            nx, ny = start_gx + dx, start_gy + dy
-            if not gm.is_valid(nx, ny) or gm.is_obstacle(nx, ny):
-                initial_obs_dir = d
-                break
+
+        if obs_gx is not None and obs_gy is not None:
+            # 根据已知障碍物位置确定方向
+            dx_obs = obs_gx - start_gx
+            dy_obs = obs_gy - start_gy
+            for d, (dx, dy) in enumerate(dirs_4):
+                if dx == dx_obs and dy == dy_obs:
+                    initial_obs_dir = d
+                    break
+
+        if initial_obs_dir < 0:
+            # 回退：找start紧邻的任意障碍物或无效格子
+            for d, (dx, dy) in enumerate(dirs_4):
+                nx, ny = start_gx + dx, start_gy + dy
+                if gm.is_obstacle(nx, ny):
+                    initial_obs_dir = d
+                    break
+
+        if initial_obs_dir < 0:
+            # 再回退：找外围边界（地图边缘视为障碍）
+            for d, (dx, dy) in enumerate(dirs_4):
+                nx, ny = start_gx + dx, start_gy + dy
+                if not gm.is_valid(nx, ny):
+                    initial_obs_dir = d
+                    break
 
         if initial_obs_dir < 0:
             return []
 
-        # 右手法则：障碍物在右手边 → 面朝 (obs_dir + 3) % 4
-        # 例：障碍在北(0) → 面朝西(3)，右手向北朝向障碍
-        cur_dir = (initial_obs_dir + 3) % 4
+        # 右手法则：障碍物保持在右手边
+        # 面朝方向 = 障碍物在右侧 → 面向 (obs_dir - 1) % 4
+        # 例：障碍在北(N=0) → 面朝西(W=3)，右手朝北贴障碍
+        cur_dir = (initial_obs_dir - 1) % 4
 
         go_around_path = []
         cx, cy = start_gx, start_gy
+        # visited_local 用于防止在本次绕行中原地兜圈
         visited_local = {(start_gx, start_gy)}
+        # 记录每个格子在path中的首次出现位置，用于检测闭环
+        first_seen_at = {start_gx: {start_gy: 0}}
         max_steps = 3000
-        finished = False
 
-        for _ in range(max_steps):
+        for step_i in range(max_steps):
             moved = False
-            # 右手法则：优先右转→直行→左转→后退
+            # 右手法则：优先右转→直行→左转→后退(U-turn)
             for turn in [1, 0, -1, 2]:
                 new_dir = (cur_dir + turn) % 4
                 dx, dy = dirs_4[new_dir]
@@ -595,50 +694,69 @@ class HCPPPlanner:
                 if gm.is_obstacle(nx, ny):
                     continue
                 if (nx, ny) == (start_gx, start_gy):
-                    continue  # 不回到起始格（已覆盖）
-                if (nx, ny) in visited_local:
-                    continue
+                    continue  # 不回到起始格
 
+                # 关键修复: 不再用 visited_local 阻止前进
+                # 绕障碍一圈自然回到起点附近时，visited_local 不应阻止闭环
                 cx, cy = nx, ny
                 cur_dir = new_dir
                 go_around_path.append((cx, cy))
                 visited_local.add((cx, cy))
+                # 记录首次出现位置
+                if cx not in first_seen_at:
+                    first_seen_at[cx] = {}
+                if cy not in first_seen_at[cx]:
+                    first_seen_at[cx][cy] = len(go_around_path) - 1
                 moved = True
                 break
 
             if not moved:
-                # 死路逃逸：找任意未访问的可行走邻居
+                # 死路逃逸：找任意未访问的可行走邻居（不限制 visited_local）
                 for d in range(4):
                     dx, dy = dirs_4[d]
                     nx, ny = cx + dx, cy + dy
                     if (gm.is_valid(nx, ny) and not gm.is_obstacle(nx, ny)
-                            and (nx, ny) != (start_gx, start_gy)
-                            and (nx, ny) not in visited_local):
+                            and (nx, ny) != (start_gx, start_gy)):
                         cx, cy = nx, ny
                         cur_dir = d
                         go_around_path.append((cx, cy))
                         visited_local.add((cx, cy))
+                        if cx not in first_seen_at:
+                            first_seen_at[cx] = {}
+                        if cy not in first_seen_at[cx]:
+                            first_seen_at[cx][cy] = len(go_around_path) - 1
                         moved = True
                         break
 
             if not moved:
                 break
 
-            # 终止条件：到达start的邻居格（非start自身），且已走一定距离
+            # 终止条件：到达start的邻居格 + 已走足够距离
             is_adjacent_to_start = False
             for dx, dy in dirs_4:
                 if (cx + dx, cy + dy) == (start_gx, start_gy):
                     is_adjacent_to_start = True
                     break
 
-            if is_adjacent_to_start and len(go_around_path) >= 4:
-                finished = True
-                break
+            if is_adjacent_to_start and len(go_around_path) >= 6:
+                return go_around_path
 
-        if not finished:
-            return []  # 绕行失败
+            # 安全检查：如果走了很多步还没完成，检测是否在兜圈
+            if len(go_around_path) > 100:
+                # 检查最近10步是否都是已经访问过的区域
+                recent_new = 0
+                for i in range(len(go_around_path) - 10, len(go_around_path)):
+                    px, py = go_around_path[i]
+                    if (px in first_seen_at and py in first_seen_at[px]
+                            and first_seen_at[px][py] < i - 10):
+                        pass  # 重访旧格子
+                    else:
+                        recent_new += 1
+                if recent_new == 0:
+                    # 在兜圈，终止失败
+                    break
 
-        return go_around_path
+        return []  # 绕行失败
 
     def _is_obstacle_in_cell(self, gx, gy):
         """检查格子是否是已知的障碍物"""
@@ -892,6 +1010,30 @@ class HCPPPlanner:
                     task.pd = fd
                     has_changes = True
 
+            # 记录中线上被障碍物占据的 y 范围（用于任务完成判断）
+            task._obstructed_segments = obstacle_segments
+
+        # ---- Step 1.5: 更新所有任务的 obstructed_segments（即使无障碍物也要清零） ----
+        for task in self.cts:
+            if task.completed or task.id in tasks_to_remove:
+                continue
+            if not hasattr(task, '_obstructed_segments') or not task._obstructed_segments:
+                px = task.px
+                y_min, y_max = task.y_range()
+                obs_segs = []
+                seg_start = None
+                for gy in range(y_min, y_max + 1):
+                    if gm.grid[gy, px] == GridMap.OBSTACLE:
+                        if seg_start is None:
+                            seg_start = gy
+                    else:
+                        if seg_start is not None:
+                            obs_segs.append((seg_start, gy - 1))
+                            seg_start = None
+                if seg_start is not None:
+                    obs_segs.append((seg_start, y_max))
+                task._obstructed_segments = obs_segs
+
         # ---- Step 2: 新区域扩展 ----
         new_cell_tasks = self._extend_decomposition_for_new_areas()
         if new_cell_tasks:
@@ -1034,18 +1176,64 @@ class HCPPPlanner:
             return abs(task.px - self.rx) + min(
                 abs(task.pu - self.ry), abs(task.pd - self.ry))
 
-        # Dynamic brim classification: degree <= 1 = brim
+        # 列级 degree: 统计邻接任务中唯一 px 值的数量（而非任务ID数量）
+        def _col_degree(tid):
+            pxs = set()
+            for nid in adj_dict.get(tid, []):
+                nt = self._get_task_by_id(nid)
+                if nt is not None:
+                    pxs.add(nt.px)
+            return len(pxs)
+
+        def _is_brim(tid):
+            return _col_degree(tid) <= 1
+
+        # 预计算连通分量（障碍拆分后会产生多个连通区域）
+        components = []
+        visited_comp = set()
+        for tid in adj_dict:
+            if tid in visited_comp:
+                continue
+            comp = self._get_graph_component(tid, adj_dict)
+            components.append(comp)
+            visited_comp |= comp
+
+        # 找到包含距离机器人最近活跃单元的连通分量（作为起始分量）
+        def _task_in_component(tid, comp_list):
+            for c in comp_list:
+                if tid in c:
+                    return c
+            return set()
+
+        # 决定起始连通分量：选择距离机器人最近的一个活跃单元所在的分量
+        nearest_overall = min(active_tasks, key=dist_to_robot)
+        start_component = _task_in_component(nearest_overall.id, components)
+
+        # Dynamic brim classification: 列级 degree <= 1 = brim
         brim_set = set()
-        for tid, neighbors in adj_dict.items():
-            if len(neighbors) <= 1:
+        for tid in adj_dict:
+            if _is_brim(tid):
                 brim_set.add(tid)
 
-        # Choose start: nearest brim cell (or nearest overall)
-        brim_active = [t for t in active_tasks if t.id in brim_set]
-        if brim_active:
-            start_task = min(brim_active, key=dist_to_robot)
+        # 【关键修复】选择起始单元时只从「当前连通分量」中选 brim
+        # 避免从机器人当前位置跳到远在另一连通分量的单元
+        start_brim = [t for t in active_tasks
+                      if t.id in brim_set and t.id in start_component]
+        if not start_brim:
+            # 当前分量中没有 brim，退而选当前分量中距离最近的单元
+            start_candidates = [t for t in active_tasks
+                                if t.id in start_component]
+            if start_candidates:
+                start_task = min(start_candidates, key=dist_to_robot)
+            else:
+                # 全局 fallback
+                brim_active = [t for t in active_tasks if t.id in brim_set]
+                if brim_active:
+                    start_task = min(brim_active, key=dist_to_robot)
+                else:
+                    start_task = nearest_overall
         else:
-            start_task = min(active_tasks, key=dist_to_robot)
+            start_task = min(start_brim, key=dist_to_robot)
 
         tour = [start_task.id]
         visited = {start_task.id}
@@ -1058,7 +1246,7 @@ class HCPPPlanner:
 
         # Reclassify: vertices that lost neighbors may become brim
         for tid in list(adj_dict.keys()):
-            if tid not in visited and len(adj_dict[tid]) <= 1:
+            if tid not in visited and _is_brim(tid):
                 brim_set.add(tid)
 
         while len(tour) < len(active_tasks):
@@ -1069,15 +1257,56 @@ class HCPPPlanner:
                          if n not in visited and n in adj_dict]
 
             if not neighbors:
-                # No unvisited neighbors: BFS for nearest unvisited task
+                # 当前单元没有未访问邻居 → 必须跨越到其他连通分量
                 unvisited = [t for t in active_tasks if t.id not in visited]
                 if not unvisited:
                     break
-                next_id = self._bfs_nearest_unvisited(
-                    current_id, visited, adj_dict)
-                if next_id is None:
-                    nearest = min(unvisited, key=dist_to_robot)
-                    next_id = nearest.id
+
+                # 【关键修复】每次选择下一个任务时：
+                # 1) 优先从 "当前正在处理的连通分量" 中继续（如果还有未访问）
+                # 2) 当前分量耗尽时，才跳到距离最近的其他分量
+                #    并从该分量的 brim 单元开始
+                cur_component = _task_in_component(current_id, components)
+                unvisited_in_comp = [t for t in unvisited
+                                      if t.id in cur_component]
+
+                if unvisited_in_comp:
+                    # 仍在同一分量内部：BFS 寻找最近的未访问单元
+                    next_id = self._bfs_nearest_unvisited(
+                        current_id, visited, adj_dict)
+                    if next_id is None:
+                        # BFS 在当前分量内失败（已访问完）→ 退化为最近距离
+                        next_id = min(unvisited_in_comp, key=dist_to_robot).id
+                else:
+                    # 当前分量已访问完 → 跳到「距离机器人最近的分量」中最近的 brim
+                    remaining_components = []
+                    for c in components:
+                        rem = [t for t in unvisited if t.id in c]
+                        if rem:
+                            remaining_components.append((c, rem))
+
+                    if remaining_components:
+                        # 选距离最近的未访问单元对应的分量
+                        best_comp = None
+                        best_task = None
+                        best_dist = float('inf')
+                        for c, rem_tasks in remaining_components:
+                            # 优先选该分量中的 brim 单元
+                            comp_brim = [t for t in rem_tasks
+                                          if t.id in brim_set]
+                            if comp_brim:
+                                nearest_in_comp = min(comp_brim, key=dist_to_robot)
+                            else:
+                                nearest_in_comp = min(rem_tasks, key=dist_to_robot)
+                            d = dist_to_robot(nearest_in_comp)
+                            if d < best_dist:
+                                best_dist = d
+                                best_comp = c
+                                best_task = nearest_in_comp
+                        next_id = best_task.id
+                    else:
+                        next_id = min(unvisited, key=dist_to_robot).id
+
                 tour.append(next_id)
                 visited.add(next_id)
                 # Remove from adj to update degrees
@@ -1087,27 +1316,34 @@ class HCPPPlanner:
                                          if n != next_id]
                 # Reclassify: vertices that lost neighbors may become brim
                 for tid in list(adj_dict.keys()):
-                    if tid not in visited and len(adj_dict[tid]) <= 1:
+                    if tid not in visited and _is_brim(tid):
                         brim_set.add(tid)
                 continue
 
-            # Prefer brim neighbor
-            brim_neighbors = [n for n in neighbors if n in brim_set]
-            if brim_neighbors:
-                def _brim_dist(nid):
-                    t = self._get_task_by_id(nid)
-                    if t is None:
-                        return float('inf')
-                    return dist_to_robot(t)
-                next_id = min(brim_neighbors, key=_brim_dist)
-            else:
-                # All neighbors are internal: BFS find nearest brim
-                next_id = self._bfs_find_brim(
-                    current_id, adj_dict, brim_set, visited)
-                if next_id is None:
-                    next_id = min(neighbors,
-                                  key=lambda nid: dist_to_robot(
-                                      self._get_task_by_id(nid)))
+            # 统一前瞻决策：对每个邻居BFS找到最近brim的距离
+            cur_task = self._get_task_by_id(current_id)
+            cur_px = cur_task.px if cur_task else self.rx
+
+            def _brim_dist_via(nid):
+                """从nid出发BFS，找到最近brim的跳数（含nid自身）"""
+                if _is_brim(nid):
+                    return 0
+                q = deque([(nid, 0)])
+                bfs_vis = {nid, current_id}
+                while q:
+                    cur, d = q.popleft()
+                    for nn in adj_dict.get(cur, []):
+                        if nn not in bfs_vis and nn not in visited:
+                            if _is_brim(nn):
+                                return d + 1
+                            bfs_vis.add(nn)
+                            q.append((nn, d + 1))
+                return float('inf')
+
+            # 优先brim距离短的方向，其次选列距离近的
+            next_id = min(neighbors, key=lambda nid: (
+                _brim_dist_via(nid),
+                abs(self._get_task_by_id(nid).px - cur_px) if self._get_task_by_id(nid) else 999))
 
             tour.append(next_id)
             visited.add(next_id)
@@ -1120,7 +1356,7 @@ class HCPPPlanner:
 
             # Reclassify: vertices whose degree dropped to <= 1 become brim
             for tid in list(adj_dict.keys()):
-                if tid not in visited and len(adj_dict[tid]) <= 1:
+                if tid not in visited and _is_brim(tid):
                     brim_set.add(tid)
 
         return tour
@@ -1156,6 +1392,18 @@ class HCPPPlanner:
                     return nid
                 queue.append(nid)
         return None
+
+    def _get_graph_component(self, start_id, adj_dict):
+        """BFS 获取从 start_id 出发在邻接图中的连通分量（所有可达节点ID集合）"""
+        component = {start_id}
+        queue = deque([start_id])
+        while queue:
+            cur = queue.popleft()
+            for nid in adj_dict.get(cur, []):
+                if nid not in component:
+                    component.add(nid)
+                    queue.append(nid)
+        return component
 
     # -------------------------------------------------------------------------
     # Algorithm 3: 局部路径规划 (LPP)
@@ -1473,9 +1721,14 @@ class HCPPPlanner:
                 self._local_path_idx = 0
 
         # 过滤已完成任务
+        old_tid = self._global_tour[self._current_task_idx] if (self._global_tour and self._current_task_idx < len(self._global_tour)) else None
         self._global_tour = [tid for tid in self._global_tour
                              if self._get_task_by_id(tid)
                              and not self._get_task_by_id(tid).completed]
+
+        if old_tid is not None and old_tid not in self._global_tour:
+            self._global_tour = self._generate_global_tour()
+            self._current_task_idx = 0
 
         if not self._global_tour:
             # 沿缓存路径移动
@@ -1534,20 +1787,30 @@ class HCPPPlanner:
                 current_task = self._get_task_by_id(current_tid)
 
                 if current_task and current_task.completed:
-                    self._current_task_idx = (self._current_task_idx + 1) % len(self._global_tour)
-                    current_tid = self._global_tour[self._current_task_idx]
-
-                # 生成覆盖当前单元的路径（始终使用单任务路径）
-                task = self._get_task_by_id(current_tid)
-                if task:
-                    self._local_path = self._generate_single_task_path(task)
-                    # 跳过路径中机器人当前位置（避免浪费一步）
-                    if self._local_path and self._local_path[0] == (self.rx, self.ry):
-                        self._local_path = self._local_path[1:]
+                    self._global_tour = self._generate_global_tour()
+                    self._current_task_idx = 0
+                    if not self._global_tour:
+                        self._local_path = []
+                        self._local_path_idx = 0
+                    else:
+                        current_tid = self._global_tour[0]
+                        task = self._get_task_by_id(current_tid)
+                        if task:
+                            self._local_path = self._generate_single_task_path(task)
+                            if self._local_path and self._local_path[0] == (self.rx, self.ry):
+                                self._local_path = self._local_path[1:]
+                        else:
+                            self._local_path = []
+                        self._local_path_idx = 0
                 else:
-                    self._local_path = []
-
-                self._local_path_idx = 0
+                    task = self._get_task_by_id(current_tid)
+                    if task:
+                        self._local_path = self._generate_single_task_path(task)
+                        if self._local_path and self._local_path[0] == (self.rx, self.ry):
+                            self._local_path = self._local_path[1:]
+                    else:
+                        self._local_path = []
+                    self._local_path_idx = 0
 
         if not self._local_path:
             # 所有路径生成失败 → 尝试前沿探索或最近 FREE 格子
@@ -1578,18 +1841,24 @@ class HCPPPlanner:
                 self.comp_time += time.time() - t0
                 return (self.rx, self.ry)
 
-        # Step 4: 障碍物检测与绕行
+        # Step 4: 主动障碍物检测与绕行
+        # 提前扫描路径前方，在传感器范围内检测已知障碍物
         if self._local_path_idx < len(self._local_path):
-            next_cell = self._local_path[self._local_path_idx]
-            nx, ny = next_cell
+            # 扫描前方 sensor_range 步内是否有已知障碍物
+            scan_range = min(self.r, len(self._local_path) - self._local_path_idx)
+            obs_idx = -1
+            for ahead in range(scan_range):
+                ax, ay = self._local_path[self._local_path_idx + ahead]
+                if self.grid_map.is_obstacle(ax, ay):
+                    obs_idx = ahead
+                    break
 
-            # 检测下一个格子是否是障碍物
-            if self.grid_map.is_obstacle(nx, ny):
-                # 碰到障碍物：绕障碍一周
+            if obs_idx >= 0:
+                nx, ny = self._local_path[self._local_path_idx + obs_idx]
                 sx, sy = self.rx, self.ry
-                print(f"  [Step {self._step_count}] Obstacle detected at ({nx},{ny}), "
-                      f"going around from ({sx},{sy})...")
-                go_around = self._go_around_obstacle(sx, sy)
+                print(f"  [Step {self._step_count}] Obstacle ahead at ({nx},{ny}) "
+                      f"({obs_idx} steps), going around from ({sx},{sy})...")
+                go_around = self._go_around_obstacle(sx, sy, obs_gx=nx, obs_gy=ny)
 
                 if go_around:
                     # 执行绕行：所有格子视作覆盖路径
@@ -1613,11 +1882,30 @@ class HCPPPlanner:
                     self.comp_time += time.time() - t0
                     return (self.rx, self.ry)
                 else:
-                    # 绕行失败：清除路径，下次重新规划
+                    # 绕行失败：使用A*绕路尝试
                     print(f"  [Step {self._step_count}] Go-around failed, "
-                          f"replanning...")
-                    self._local_path = []
-                    self._local_path_idx = 0
+                          f"trying A* detour...")
+                    # 尝试A*绕过障碍物到局部路径中的下一个有效格子
+                    detour_found = False
+                    for look_ahead in range(1, min(20, len(self._local_path) - self._local_path_idx)):
+                        ahead = self._local_path[self._local_path_idx + look_ahead]
+                        if (self.grid_map.is_valid(ahead[0], ahead[1])
+                                and not self.grid_map.is_obstacle(ahead[0], ahead[1])):
+                            detour = self._astar(self.rx, self.ry,
+                                                ahead[0], ahead[1],
+                                                allow_unknown=True)
+                            if detour and len(detour) > 1:
+                                self._local_path = (list(detour[1:]) +
+                                    self._local_path[self._local_path_idx + look_ahead:])
+                                self._local_path_idx = 0
+                                detour_found = True
+                                print(f"  [Step {self._step_count}] A* detour found, "
+                                      f"{len(detour)-1} steps to ({ahead[0]},{ahead[1]})")
+                                break
+                    if not detour_found:
+                        # 最终回退：清除路径，重新规划
+                        self._local_path = []
+                        self._local_path_idx = 0
 
         # Step 5: 沿路径移动一步
         if self._local_path_idx < len(self._local_path):
@@ -1651,12 +1939,13 @@ class HCPPPlanner:
         采用牛耕(boustrophedon)模式覆盖整个单元列的宽度。
         对于 r1=1，列宽为1，等价于中线扫描。
         对于 r1>1，列宽为 r1*2+1 (机器人直径)。
+
+        关键改进：遇到已知障碍物时，使用A*绕过障碍物后继续扫描，
+        而不是简单地跳过（之前跳过会导致路径不连续）。
         """
         gm = self.grid_map
         half_w = task.r1 // 2
 
-        # Y 轴方向单元：逐列扫描
-        col_width = 2 * half_w + 1
         start_col = max(0, task.px - half_w)
         end_col = min(gm.width - 1, task.px + half_w)
 
@@ -1671,6 +1960,9 @@ class HCPPPlanner:
             start_y = task.pd
             end_y = task.pu
 
+        col_start = start_y
+        col_end = end_y
+
         # 移动到第一个列的初始位置
         path = []
         move_path = self._astar(self.rx, self.ry, start_col, start_y,
@@ -1679,20 +1971,17 @@ class HCPPPlanner:
             path.extend(move_path)
 
         # 对于每个子列，用 boustrophedon 扫描
-        # 若 r1=1，只有一个子列
         for col_x in range(start_col, end_col + 1):
             if col_x == start_col:
                 y = start_y
             else:
-                # 机器人已从上一列转场到 (col_x, cur_y)
-                # start_y/end_y 已 swap，cur_y == start_y
                 y = cur_y
 
             col_start = start_y
             col_end = end_y
             col_step = -1 if col_start > col_end else 1
 
-            # 在当前列上扫描，但跳过第一个位置（已在上一个step中到达）
+            # 在当前列上逐格推进
             cur_y = y
             while True:
                 next_y = cur_y + col_step
@@ -1701,16 +1990,63 @@ class HCPPPlanner:
                     break
 
                 if gm.is_valid(col_x, next_y) and not gm.is_obstacle(col_x, next_y):
+                    # 正常：添加路径点
                     path.append((col_x, next_y))
-                cur_y = next_y
+                    cur_y = next_y
+                else:
+                    # 遇到障碍物或无效格子：需要绕过
+                    # 找到障碍物段之后的第一个自由格子
+                    skip_y = next_y
+                    found_resume = False
+                    resume_y = next_y
+
+                    # 向前搜索，跳过连续的障碍物/无效格子
+                    search_y = next_y + col_step
+                    while True:
+                        if (col_step > 0 and search_y > col_end) or \
+                           (col_step < 0 and search_y < col_end):
+                            break
+                        if gm.is_valid(col_x, search_y) and not gm.is_obstacle(col_x, search_y):
+                            resume_y = search_y
+                            found_resume = True
+                            break
+                        search_y += col_step
+
+                    if found_resume:
+                        # 使用A*绕过障碍物到达resume_y
+                        detour = self._astar(col_x, cur_y, col_x, resume_y,
+                                            allow_unknown=True)
+                        if detour and len(detour) > 2:
+                            # 添加绕行路径（跳过第一个点=当前位置）
+                            for det_x, det_y in detour[1:]:
+                                if (det_x, det_y) != (col_x, cur_y):
+                                    path.append((det_x, det_y))
+                            cur_y = resume_y
+                        else:
+                            # A*失败：跳过（这是已知障碍物段）
+                            cur_y = resume_y
+                            # 确保路径连续：添加resume_y
+                            if gm.is_valid(col_x, resume_y):
+                                path.append((col_x, resume_y))
+                    else:
+                        # 后面全是障碍物，到达列末尾
+                        break
 
                 if cur_y == col_end:
                     break
 
             # 切换到下一个子列 (横向移动)
             if col_x < end_col:
-                if gm.is_valid(col_x + 1, cur_y) and not gm.is_obstacle(col_x + 1, cur_y):
-                    path.append((col_x + 1, cur_y))
+                next_col = col_x + 1
+                if gm.is_valid(next_col, cur_y) and not gm.is_obstacle(next_col, cur_y):
+                    path.append((next_col, cur_y))
+                else:
+                    # 横向移动遇到障碍：A*绕行
+                    detour = self._astar(col_x, cur_y, next_col, cur_y,
+                                        allow_unknown=True)
+                    if detour and len(detour) > 2:
+                        for det_x, det_y in detour[1:]:
+                            path.append((det_x, det_y))
                 start_y, end_y = end_y, start_y
 
         return path
@@ -1939,12 +2275,6 @@ class HCPPPlanner:
 
         return None
 
-    def run(self, max_steps=30000):
-        """运行规划器直到完成"""
-        for _ in range(max_steps):
-            if self.step() is None:
-                break
-        return self.path
     def run(self, max_steps=30000):
         """运行规划器直到完成"""
         for _ in range(max_steps):

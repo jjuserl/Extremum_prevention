@@ -69,7 +69,7 @@ class ScenarioGenerator:
         return (width//2, height//2)  # 最后退路
 
     @staticmethod
-    def scenario1_random(width=10, height=10, num_obstacles=3):
+    def scenario1_random(width=30, height=30, num_obstacles=3):
         """
         场景 1：随机障碍物
         随机放置矩形障碍物（格子组合），

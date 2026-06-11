@@ -2,337 +2,337 @@
   "Scenario1_Random": {
     "HCPP": {
       "coverage_ratio": 1.0,
-      "path_length": 1489,
+      "path_length": 864,
       "local_extremums": 0,
-      "computation_time": 0.983342170715332,
-      "num_turns": 316,
-      "wall_time": 0.9898686408996582
+      "computation_time": 0.4150657653808594,
+      "num_turns": 93,
+      "wall_time": 0.4212765693664551
     },
     "BSA": {
       "coverage_ratio": 1.0,
-      "path_length": 859,
-      "local_extremums": 1,
-      "computation_time": 0.1501140594482422,
-      "num_turns": 116,
-      "wall_time": 0.1556990146636963
+      "path_length": 866,
+      "local_extremums": 4,
+      "computation_time": 0.07917237281799316,
+      "num_turns": 94,
+      "wall_time": 0.08667993545532227
     },
     "FS-STC": {
       "coverage_ratio": 1.0,
       "path_length": 940,
       "local_extremums": 0,
-      "computation_time": 0.06175661087036133,
-      "num_turns": 132,
-      "wall_time": 0.0964202880859375
+      "computation_time": 0.05938076972961426,
+      "num_turns": 102,
+      "wall_time": 0.08816313743591309
     },
     "SP2E": {
       "coverage_ratio": 1.0,
-      "path_length": 846,
-      "local_extremums": 191,
-      "computation_time": 0.11233162879943848,
-      "num_turns": 118,
-      "wall_time": 0.12081074714660645
+      "path_length": 867,
+      "local_extremums": 109,
+      "computation_time": 0.08414435386657715,
+      "num_turns": 125,
+      "wall_time": 0.09314131736755371
     },
     "Epsilon*": {
       "coverage_ratio": 1.0,
-      "path_length": 1175,
-      "local_extremums": 5,
-      "computation_time": 0.8762149810791016,
-      "num_turns": 285,
-      "wall_time": 0.8827202320098877
+      "path_length": 1126,
+      "local_extremums": 4,
+      "computation_time": 0.6153738498687744,
+      "num_turns": 189,
+      "wall_time": 0.622622013092041
     }
   },
   "Scenario2_Sparse": {
     "HCPP": {
       "coverage_ratio": 1.0,
-      "path_length": 1844,
+      "path_length": 868,
       "local_extremums": 0,
-      "computation_time": 1.5771324634552002,
-      "num_turns": 425,
-      "wall_time": 1.5851681232452393
+      "computation_time": 0.4500606060028076,
+      "num_turns": 84,
+      "wall_time": 0.457186222076416
     },
     "BSA": {
       "coverage_ratio": 1.0,
-      "path_length": 885,
-      "local_extremums": 5,
-      "computation_time": 0.08673977851867676,
-      "num_turns": 106,
-      "wall_time": 0.09285974502563477
+      "path_length": 881,
+      "local_extremums": 9,
+      "computation_time": 0.1049356460571289,
+      "num_turns": 108,
+      "wall_time": 0.11093688011169434
     },
     "FS-STC": {
       "coverage_ratio": 1.0,
-      "path_length": 1053,
-      "local_extremums": 7,
-      "computation_time": 0.15629196166992188,
-      "num_turns": 160,
-      "wall_time": 0.18782687187194824
+      "path_length": 1278,
+      "local_extremums": 2,
+      "computation_time": 0.1063544750213623,
+      "num_turns": 116,
+      "wall_time": 0.1346273422241211
     },
     "SP2E": {
       "coverage_ratio": 1.0,
-      "path_length": 913,
-      "local_extremums": 222,
-      "computation_time": 0.2126450538635254,
-      "num_turns": 162,
-      "wall_time": 0.2194681167602539
+      "path_length": 885,
+      "local_extremums": 140,
+      "computation_time": 0.09871530532836914,
+      "num_turns": 138,
+      "wall_time": 0.11124014854431152
     },
     "Epsilon*": {
       "coverage_ratio": 1.0,
-      "path_length": 1243,
-      "local_extremums": 7,
-      "computation_time": 0.5338413715362549,
-      "num_turns": 144,
-      "wall_time": 0.5409114360809326
+      "path_length": 1164,
+      "local_extremums": 6,
+      "computation_time": 0.4912397861480713,
+      "num_turns": 102,
+      "wall_time": 0.49776363372802734
     }
   },
   "Scenario3_Dense": {
     "HCPP": {
       "coverage_ratio": 1.0,
-      "path_length": 1453,
+      "path_length": 878,
       "local_extremums": 0,
-      "computation_time": 1.3319568634033203,
-      "num_turns": 352,
-      "wall_time": 1.3410346508026123
+      "computation_time": 0.4632689952850342,
+      "num_turns": 109,
+      "wall_time": 0.4698026180267334
     },
     "BSA": {
       "coverage_ratio": 1.0,
-      "path_length": 894,
-      "local_extremums": 6,
-      "computation_time": 0.11085009574890137,
-      "num_turns": 129,
-      "wall_time": 0.11787557601928711
+      "path_length": 872,
+      "local_extremums": 8,
+      "computation_time": 0.09901285171508789,
+      "num_turns": 98,
+      "wall_time": 0.10602188110351562
     },
     "FS-STC": {
       "coverage_ratio": 1.0,
-      "path_length": 1153,
-      "local_extremums": 7,
-      "computation_time": 0.16527771949768066,
-      "num_turns": 190,
-      "wall_time": 0.1969752311706543
+      "path_length": 1138,
+      "local_extremums": 2,
+      "computation_time": 0.09909677505493164,
+      "num_turns": 137,
+      "wall_time": 0.1271533966064453
     },
     "SP2E": {
       "coverage_ratio": 1.0,
-      "path_length": 897,
-      "local_extremums": 241,
-      "computation_time": 0.1631479263305664,
-      "num_turns": 185,
-      "wall_time": 0.17019200325012207
+      "path_length": 870,
+      "local_extremums": 131,
+      "computation_time": 0.09884977340698242,
+      "num_turns": 117,
+      "wall_time": 0.10536026954650879
     },
     "Epsilon*": {
       "coverage_ratio": 1.0,
-      "path_length": 1261,
-      "local_extremums": 9,
-      "computation_time": 0.8236649036407471,
-      "num_turns": 263,
-      "wall_time": 0.8298096656799316
+      "path_length": 1189,
+      "local_extremums": 1,
+      "computation_time": 0.5985856056213379,
+      "num_turns": 216,
+      "wall_time": 0.6047868728637695
     }
   },
   "Scenario4_Columns": {
     "HCPP": {
       "coverage_ratio": 1.0,
-      "path_length": 1312,
+      "path_length": 896,
       "local_extremums": 0,
-      "computation_time": 1.0358569622039795,
-      "num_turns": 240,
-      "wall_time": 1.0464115142822266
+      "computation_time": 0.47710180282592773,
+      "num_turns": 67,
+      "wall_time": 0.48330211639404297
     },
     "BSA": {
       "coverage_ratio": 1.0,
-      "path_length": 909,
-      "local_extremums": 1,
-      "computation_time": 0.06453180313110352,
-      "num_turns": 93,
-      "wall_time": 0.0720374584197998
+      "path_length": 901,
+      "local_extremums": 9,
+      "computation_time": 0.09726500511169434,
+      "num_turns": 65,
+      "wall_time": 0.1034858226776123
     },
     "FS-STC": {
       "coverage_ratio": 1.0,
-      "path_length": 939,
-      "local_extremums": 1,
-      "computation_time": 0.07300424575805664,
-      "num_turns": 162,
-      "wall_time": 0.10060858726501465
+      "path_length": 920,
+      "local_extremums": 0,
+      "computation_time": 0.057404279708862305,
+      "num_turns": 70,
+      "wall_time": 0.08629870414733887
     },
     "SP2E": {
       "coverage_ratio": 1.0,
-      "path_length": 940,
-      "local_extremums": 213,
-      "computation_time": 0.20148229598999023,
-      "num_turns": 130,
-      "wall_time": 0.2075514793395996
+      "path_length": 905,
+      "local_extremums": 59,
+      "computation_time": 0.06806659698486328,
+      "num_turns": 69,
+      "wall_time": 0.07523202896118164
     },
     "Epsilon*": {
       "coverage_ratio": 1.0,
-      "path_length": 1279,
-      "local_extremums": 1,
-      "computation_time": 0.403656005859375,
-      "num_turns": 140,
-      "wall_time": 0.41071105003356934
+      "path_length": 1193,
+      "local_extremums": 7,
+      "computation_time": 0.48174595832824707,
+      "num_turns": 78,
+      "wall_time": 0.48995327949523926
     }
   },
   "Scenario5_Walls": {
     "HCPP": {
       "coverage_ratio": 1.0,
-      "path_length": 1501,
+      "path_length": 979,
       "local_extremums": 0,
-      "computation_time": 1.0835232734680176,
-      "num_turns": 405,
-      "wall_time": 1.0906150341033936
+      "computation_time": 0.5932495594024658,
+      "num_turns": 184,
+      "wall_time": 0.6010720729827881
     },
     "BSA": {
       "coverage_ratio": 1.0,
-      "path_length": 909,
-      "local_extremums": 1,
-      "computation_time": 0.14136171340942383,
-      "num_turns": 146,
-      "wall_time": 0.15136361122131348
+      "path_length": 911,
+      "local_extremums": 9,
+      "computation_time": 0.13872289657592773,
+      "num_turns": 149,
+      "wall_time": 0.1458740234375
     },
     "FS-STC": {
       "coverage_ratio": 1.0,
-      "path_length": 957,
-      "local_extremums": 3,
-      "computation_time": 0.09883546829223633,
-      "num_turns": 222,
-      "wall_time": 0.12958908081054688
+      "path_length": 1010,
+      "local_extremums": 0,
+      "computation_time": 0.06552481651306152,
+      "num_turns": 156,
+      "wall_time": 0.10022282600402832
     },
     "SP2E": {
       "coverage_ratio": 1.0,
-      "path_length": 927,
-      "local_extremums": 336,
-      "computation_time": 0.19463300704956055,
-      "num_turns": 196,
-      "wall_time": 0.20163941383361816
+      "path_length": 905,
+      "local_extremums": 246,
+      "computation_time": 0.10599827766418457,
+      "num_turns": 222,
+      "wall_time": 0.11600399017333984
     },
     "Epsilon*": {
       "coverage_ratio": 1.0,
-      "path_length": 1342,
+      "path_length": 1232,
       "local_extremums": 8,
-      "computation_time": 0.6363115310668945,
-      "num_turns": 255,
-      "wall_time": 0.6438608169555664
+      "computation_time": 0.5995235443115234,
+      "num_turns": 244,
+      "wall_time": 0.6060357093811035
     }
   },
   "Scenario6_Maze": {
     "HCPP": {
       "coverage_ratio": 1.0,
-      "path_length": 1729,
-      "local_extremums": 0,
-      "computation_time": 1.5538032054901123,
-      "num_turns": 521,
-      "wall_time": 1.5605309009552002
+      "path_length": 1281,
+      "local_extremums": 130,
+      "computation_time": 2.6923587322235107,
+      "num_turns": 379,
+      "wall_time": 2.700355291366577
     },
     "BSA": {
       "coverage_ratio": 1.0,
-      "path_length": 867,
-      "local_extremums": 3,
-      "computation_time": 0.09945559501647949,
-      "num_turns": 187,
-      "wall_time": 0.1069788932800293
+      "path_length": 861,
+      "local_extremums": 9,
+      "computation_time": 0.12224817276000977,
+      "num_turns": 181,
+      "wall_time": 0.1294395923614502
     },
     "FS-STC": {
       "coverage_ratio": 1.0,
-      "path_length": 990,
-      "local_extremums": 0,
-      "computation_time": 0.06454348564147949,
-      "num_turns": 234,
-      "wall_time": 0.09937429428100586
+      "path_length": 1049,
+      "local_extremums": 1,
+      "computation_time": 0.08182406425476074,
+      "num_turns": 202,
+      "wall_time": 0.11762762069702148
     },
     "SP2E": {
       "coverage_ratio": 1.0,
-      "path_length": 893,
-      "local_extremums": 328,
-      "computation_time": 0.13860607147216797,
-      "num_turns": 238,
-      "wall_time": 0.1466069221496582
+      "path_length": 916,
+      "local_extremums": 418,
+      "computation_time": 0.2230381965637207,
+      "num_turns": 250,
+      "wall_time": 0.23104286193847656
     },
     "Epsilon*": {
       "coverage_ratio": 1.0,
-      "path_length": 1580,
-      "local_extremums": 0,
-      "computation_time": 0.5125799179077148,
-      "num_turns": 344,
-      "wall_time": 0.5206441879272461
+      "path_length": 1613,
+      "local_extremums": 7,
+      "computation_time": 0.6298713684082031,
+      "num_turns": 334,
+      "wall_time": 0.6368730068206787
     }
   },
   "Scenario7_Corner": {
     "HCPP": {
       "coverage_ratio": 1.0,
-      "path_length": 1593,
-      "local_extremums": 146,
-      "computation_time": 4.715120315551758,
-      "num_turns": 456,
-      "wall_time": 4.725634574890137
+      "path_length": 33,
+      "local_extremums": 0,
+      "computation_time": 0.02082228660583496,
+      "num_turns": 14,
+      "wall_time": 0.02082228660583496
     },
     "BSA": {
       "coverage_ratio": 1.0,
-      "path_length": 834,
+      "path_length": 12,
       "local_extremums": 301,
-      "computation_time": 1.4049131870269775,
-      "num_turns": 116,
-      "wall_time": 1.4109280109405518
+      "computation_time": 0.04061722755432129,
+      "num_turns": 3,
+      "wall_time": 0.04061722755432129
     },
     "FS-STC": {
       "coverage_ratio": 1.0,
-      "path_length": 907,
+      "path_length": 15,
       "local_extremums": 301,
-      "computation_time": 11.78804087638855,
-      "num_turns": 186,
-      "wall_time": 11.832801342010498
+      "computation_time": 0.09849739074707031,
+      "num_turns": 4,
+      "wall_time": 0.12804508209228516
     },
     "SP2E": {
       "coverage_ratio": 1.0,
-      "path_length": 876,
-      "local_extremums": 717,
-      "computation_time": 3.486354112625122,
-      "num_turns": 220,
-      "wall_time": 3.493352174758911
+      "path_length": 12,
+      "local_extremums": 313,
+      "computation_time": 0.07361888885498047,
+      "num_turns": 3,
+      "wall_time": 0.07361888885498047
     },
     "Epsilon*": {
-      "coverage_ratio": 0.946236559139785,
-      "path_length": 944,
-      "local_extremums": 523,
-      "computation_time": 14.099096298217773,
-      "num_turns": 102,
-      "wall_time": 14.107036352157593
+      "coverage_ratio": 1.0,
+      "path_length": 13,
+      "local_extremums": 505,
+      "computation_time": 7.406270265579224,
+      "num_turns": 2,
+      "wall_time": 7.408269882202148
     }
   },
   "Scenario8_Rooms": {
     "HCPP": {
       "coverage_ratio": 1.0,
-      "path_length": 1343,
-      "local_extremums": 20,
-      "computation_time": 1.8955199718475342,
-      "num_turns": 231,
-      "wall_time": 1.9034655094146729
+      "path_length": 42786,
+      "local_extremums": 170,
+      "computation_time": 5.850148439407349,
+      "num_turns": 3272,
+      "wall_time": 5.870203495025635
     },
     "BSA": {
       "coverage_ratio": 1.0,
-      "path_length": 807,
-      "local_extremums": 3,
-      "computation_time": 0.08873152732849121,
-      "num_turns": 58,
-      "wall_time": 0.09580063819885254
+      "path_length": 784,
+      "local_extremums": 6,
+      "computation_time": 0.07281494140625,
+      "num_turns": 54,
+      "wall_time": 0.07881784439086914
     },
     "FS-STC": {
       "coverage_ratio": 1.0,
-      "path_length": 791,
-      "local_extremums": 9,
-      "computation_time": 0.1648697853088379,
-      "num_turns": 111,
-      "wall_time": 0.18945932388305664
+      "path_length": 797,
+      "local_extremums": 3,
+      "computation_time": 0.08650636672973633,
+      "num_turns": 62,
+      "wall_time": 0.10966062545776367
     },
     "SP2E": {
       "coverage_ratio": 1.0,
-      "path_length": 816,
-      "local_extremums": 136,
-      "computation_time": 0.1602635383605957,
-      "num_turns": 103,
-      "wall_time": 0.16726899147033691
+      "path_length": 784,
+      "local_extremums": 6,
+      "computation_time": 0.06288623809814453,
+      "num_turns": 54,
+      "wall_time": 0.06893062591552734
     },
     "Epsilon*": {
       "coverage_ratio": 1.0,
-      "path_length": 1008,
-      "local_extremums": 2,
-      "computation_time": 0.3130652904510498,
-      "num_turns": 64,
-      "wall_time": 0.3192257881164551
+      "path_length": 1011,
+      "local_extremums": 9,
+      "computation_time": 0.4495878219604492,
+      "num_turns": 62,
+      "wall_time": 0.4556162357330322
     }
   }
 }

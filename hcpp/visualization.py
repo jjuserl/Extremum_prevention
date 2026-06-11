@@ -358,13 +358,8 @@ def plot_hcpp_cells(grid_map, cts, path, r1, title="HCPP Cell Decomposition",
                     save_path=None):
     """
     绘制 HCPP Boustrophedon 单元分解图。
-
-    显示:
-    - 网格地图背景
-    - 每个单元用矩形框表示（绿色=已完成，红色=未完成）
-    - 按实际访问顺序连接各单元中心（橙色箭头）
-    - 机器人路径（蓝色线）
-    - 起点（绿色）和终点（红色）
+    
+    只显示单元划分，不显示覆盖状态。
 
     参数:
         grid_map: GridMap 对象
@@ -377,17 +372,12 @@ def plot_hcpp_cells(grid_map, cts, path, r1, title="HCPP Cell Decomposition",
     fig, ax = plt.subplots(1, 1, figsize=(14, 9))
 
     h, w = grid_map.grid.shape
-    img = np.zeros((h, w, 3), dtype=np.float32)
-
-    img[grid_map.grid == GridMap.UNKNOWN] = [0.82, 0.82, 0.82]
-    img[grid_map.grid == GridMap.FREE] = [1.0, 1.0, 1.0]
-    img[grid_map.grid == GridMap.OBSTACLE] = [0.15, 0.15, 0.15]
-    img[grid_map.grid == GridMap.COVERED] = [0.7, 0.95, 0.7]
-
-    ax.imshow(img, origin='lower', interpolation='nearest')
-
-    # 网格线
-    _draw_grid_lines(ax, h, w)
+    
+    # 只显示白色背景和网格线
+    ax.set_xlim(-0.5, w - 0.5)
+    ax.set_ylim(-0.5, h - 0.5)
+    ax.grid(True, which='major', color='gray', linewidth=0.5, alpha=0.5)
+    ax.set_aspect('equal')
 
     half_w = r1 / 2.0
 
@@ -407,25 +397,43 @@ def plot_hcpp_cells(grid_map, cts, path, r1, title="HCPP Cell Decomposition",
     #             seen_ids.add(t.id)
     #             break
 
-    # 绘制单元矩形
-    for rank, t in enumerate(cts):
+    # 定义高对比度颜色列表（相邻单元颜色明显区分）
+    cell_colors = [
+        [1.0, 0.7, 0.7],    # 粉红
+        [0.7, 1.0, 0.7],    # 浅绿
+        [0.7, 0.7, 1.0],    # 浅蓝
+        [1.0, 1.0, 0.7],    # 浅黄
+        [1.0, 0.7, 1.0],    # 浅紫
+        [0.7, 1.0, 1.0],    # 浅青
+        [1.0, 0.85, 0.6],   # 橙黄
+        [0.85, 0.7, 1.0],   # 淡紫蓝
+        [0.9, 1.0, 0.7],    # 黄绿
+        [1.0, 0.7, 0.85],   # 玫红
+    ]
+
+    # 按 px 排序单元（确保顺序一致）
+    sorted_cts = sorted(cts, key=lambda t: t.px)
+    
+    # 绘制单元矩形（带填充颜色）
+    for idx, t in enumerate(sorted_cts):
         y_min, y_max = t.y_range()
         cell_h = y_max - y_min + 1
         x0 = t.px - half_w
-        color = '#2E7D32' if t.completed else '#C62828'
+        # 使用交替颜色，确保相邻单元颜色不同
+        fill_color = cell_colors[idx % len(cell_colors)]
         rect = Rectangle(
             (x0, y_min - 0.5), r1, cell_h,
-            linewidth=1.4, edgecolor=color, facecolor='none',
-            alpha=0.85, linestyle='-' if t.completed else '--'
+            linewidth=2.0, edgecolor='#333333', facecolor=fill_color,
+            alpha=0.85
         )
         ax.add_patch(rect)
 
         # 单元 ID 标签
         cy = (y_min + y_max) / 2.0
-        fontsize = 7 if len(cts) <= 30 else 5
-        ax.text(t.px + 0.35, cy, str(t.id),
-                fontsize=fontsize, color=color,
-                fontweight='bold', ha='left', va='center', alpha=0.9)
+        fontsize = 8 if len(cts) <= 30 else 6
+        ax.text(t.px, cy, str(t.id),
+                fontsize=fontsize, color='#000000',
+                fontweight='bold', ha='center', va='center')
 
     # # 按访问顺序连接单元中心（橙色箭头）
     # for i in range(len(visit_order) - 1):
