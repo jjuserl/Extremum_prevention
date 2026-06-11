@@ -1,0 +1,88 @@
+%PDF-1.4
+%öäüß
+1 0 obj
+<<
+/OpenAction [2 0 R /FitH 999]
+/PageMode /UseNone
+/Names 3 0 R
+/Metadata 4 0 R
+/Type /Catalog
+/PageLabels 5 0 R
+/Pages 6 0 R
+>>
+endobj
+7 0 obj
+<<
+/Creator (LaTeX with hyperref package)
+/ModDate (D:20250226092556-05'00')
+/IEEE#20Article#20ID (10845198)
+/CreationDate (D:20250224231129+05'30')
+/IEEE#20Issue#20ID (10893718)
+/Producer <4163726F6261742044697374696C6C65722031312E30202857696E646F7773293B206D6F646966696564207573696E67206954657874AE20436F726520372E322E3420284147504C2076657273696F6E2920A9323030302D323032322069546578742047726F7570204E56>
+/Subject (IEEE Robotics and Automation Letters;2025;10;4;10.1109/LRA.2025.3531765)
+/IEEE#20Publication#20ID (7083369)
+/Title (Hierarchy Coverage Path Planning With Proactive Extremum Prevention in Unknown Environments)
+>>
+endobj
+2 0 obj
+<<
+/Contents [8 0 R 9 0 R 10 0 R]
+/Thumb 11 0 R
+/Type /Page
+/Resources <<
+/ColorSpace <<
+/Cs6 [/ICCBased 12 0 R]
+/CS1 [/Separation /Black /DeviceCMYK 13 0 R]
+>>
+/ExtGState <<
+/GS2 14 0 R
+/GS8 15 0 R
+/GS3 16 0 R
+/GS4 17 0 R
+>>
+/ProcSet [/PDF /Text /ImageC /ImageB /ImageI]
+/Font <<
+/F1 18 0 R
+/F2 19 0 R
+/F3 20 0 R
+/F4 21 0 R
+/F5 22 0 R
+>>
+/XObject <<
+/Im1 23 0 R
+>>
+/Properties <<
+/MC5 24 0 R
+/MC3 24 0 R
+/MC4 24 0 R
+/MC1 24 0 R
+/MC2 24 0 R
+>>
+>>
+/Annots [25 0 R 26 0 R 27 0 R 28 0 R 29 0 R 30 0 R 31 0 R 32 0 R 33 0 R 34 0 R
+35 0 R 36 0 R 37 0 R 38 0 R 39 0 R 40 0 R 41 0 R 42 0 R 43 0 R 44 0 R
+45 0 R 46 0 R 47 0 R 48 0 R 49 0 R 50 0 R 51 0 R 52 0 R 53 0 R 54 0 R
+55 0 R 56 0 R 57 0 R 58 0 R 59 0 R 60 0 R 61 0 R 62 0 R 63 0 R 64 0 R]
+/CropBox [0 0 594 792]
+/Parent 6 0 R
+/Rotate 0
+/MediaBox [0 0 594 792]
+>>
+endobj
+3 0 obj
+<<
+/Dests 65 0 R
+/EmbeddedFiles 66 0 R
+>>
+endobj
+4 0 obj
+<<
+/Length 3668
+/Subtype /XML
+/Type /Metadata
+>>
+stream
+<?xpacket begin="ï»¿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:format>applica

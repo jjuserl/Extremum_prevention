@@ -1,0 +1,86 @@
+{
+  "Scenario1_Random": {
+    "HCPP": {
+      "coverage_ratio": 1.0,
+      "path_length": 1489,
+      "local_extremums": 0,
+      "computation_time": 1.117879867553711,
+      "num_turns": 316,
+      "wall_time": 1.1258821487426758
+    },
+    "BSA": {
+      "coverage_ratio": 1.0,
+      "path_length": 859,
+      "local_extremums": 1,
+      "computation_time": 0.1634061336517334,
+      "num_turns": 116,
+      "wall_time": 0.17040753364562988
+    },
+    "FS-STC": {
+      "coverage_ratio": 1.0,
+      "path_length": 940,
+      "local_extremums": 0,
+      "computation_time": 0.0659487247467041,
+      "num_turns": 132,
+      "wall_time": 0.10499048233032227
+    },
+    "SP2E": {
+      "coverage_ratio": 1.0,
+      "path_length": 846,
+      "local_extremums": 191,
+      "computation_time": 0.1208956241607666,
+      "num_turns": 118,
+      "wall_time": 0.12740254402160645
+    },
+    "Epsilon*": {
+      "coverage_ratio": 1.0,
+      "path_length": 1175,
+      "local_extremums": 5,
+      "computation_time": 0.993671178817749,
+      "num_turns": 285,
+      "wall_time": 1.0006558895111084
+    }
+  },
+  "Scenario2_Sparse": {
+    "HCPP": {
+      "coverage_ratio": 1.0,
+      "path_length": 1844,
+      "local_extremums": 0,
+      "computation_time": 1.8514924049377441,
+      "num_turns": 425,
+      "wall_time": 1.8609974384307861
+    },
+    "BSA": {
+      "coverage_ratio": 1.0,
+      "path_length": 885,
+      "local_extremums": 5,
+      "computation_time": 0.09603095054626465,
+      "num_turns": 106,
+      "wall_time": 0.10503363609313965
+    },
+    "FS-STC": {
+      "coverage_ratio": 1.0,
+      "path_length": 1053,
+      "local_extremums": 7,
+      "computation_time": 0.16655969619750977,
+      "num_turns": 160,
+      "wall_time": 0.19907808303833008
+    },
+    "SP2E": {
+      "coverage_ratio": 1.0,
+      "path_length": 913,
+      "local_extremums": 222,
+      "computation_time": 0.2279665470123291,
+      "num_turns": 162,
+      "wall_time": 0.23596858978271484
+    },
+    "Epsilon*": {
+      "coverage_ratio": 1.0,
+      "path_length": 1243,
+      "local_extremums": 7,
+      "computation_time": 0.6009178161621094,
+      "num_turns": 144,
+      "wall_time": 0.6109097003936768
+    }
+  }
+}
