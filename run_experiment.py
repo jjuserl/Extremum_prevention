@@ -18,7 +18,7 @@ from hcpp.experiment import (run_single_experiment, print_summary_table,
                               generate_visualizations, calculate_coverage_ratio)
 from hcpp.scenarios import ScenarioGenerator
 from hcpp.sensor import SensorModel
-from hcpp.visualization import plot_map, plot_coverage_progress
+from hcpp.visualization import plot_map, plot_map_with_direction, plot_coverage_progress
 from hcpp.map_grid import GridMap
 
 
@@ -44,7 +44,7 @@ def single_test():
     用于调试和验证算法实现
     """
     print("Running single test (Scenario1_Random + HCPP)...")
-    grid_map, (start_gx, start_gy) = ScenarioGenerator.scenario1_random()
+    grid_map, (start_gx, start_gy) = ScenarioGenerator.scenario2_sparse()
     sensor = SensorModel(range_max=3.0, angle_resolution=2.0, fov=360.0)
 
     from hcpp.hcpp_planner import HCPPPlanner
@@ -78,10 +78,17 @@ def single_test():
     print(f"Computation time: {planner.comp_time:.3f}s")
     print(f"CTS cells: {len(planner.cts)}")
 
-    # 绘制并保存地图
+    # 绘制并保存地图（普通路径图）
     plot_map(grid_map, planner.path, title="HCPP - Single Test (Scenario1)",
              save_path="results/single_test.png")
     print("Plot saved to results/single_test.png")
+    
+    # 绘制带方向箭头的路径图
+    plot_map_with_direction(grid_map, planner.path, 
+                           title="HCPP - Path with Direction (Scenario1)",
+                           save_path="results/single_test_direction.png",
+                           arrow_interval=5)
+    print("Direction plot saved to results/single_test_direction.png")
 
     # 绘制单元分解图
     from hcpp.visualization import plot_hcpp_cells

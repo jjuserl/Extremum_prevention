@@ -73,7 +73,7 @@ def plot_map(grid_map, path=None, title="Map", save_path=None, show_start=True):
     img[grid_map.grid == GridMap.OBSTACLE] = [0.1, 0.1, 0.1]      # 深灰
     img[grid_map.grid == GridMap.COVERED] = [0.5, 0.9, 0.5]       # 绿色
 
-    ax.imshow(img, origin='lower', interpolation='bilinear')
+    ax.imshow(img, origin='lower', interpolation='nearest')
 
     # 绘制网格线
     _draw_grid_lines(ax, h, w)
@@ -93,6 +93,120 @@ def plot_map(grid_map, path=None, title="Map", save_path=None, show_start=True):
             ax.plot(path[-1][0], path[-1][1], 's', color='red',
                     markersize=10, markeredgecolor='darkred',
                     markeredgewidth=1.5, label='End', zorder=5)
+
+    ax.set_title(title, fontweight='bold')
+    ax.set_xlabel('X (grid)')
+    ax.set_ylabel('Y (grid)')
+    ax.legend(loc='upper right', framealpha=0.9)
+
+    if save_path:
+        plt.savefig(save_path, dpi=200, bbox_inches='tight',
+                    facecolor='white', edgecolor='none')
+        plt.close()
+    else:
+        plt.show()
+
+    return fig
+
+
+def plot_map_with_direction(grid_map, path=None, title="Map with Direction", 
+                            save_path=None, show_start=True, arrow_interval=5):
+    """
+    绘制网格地图，叠加带方向箭头的覆盖路径
+
+    颜色方案:
+    - 灰色: 未知区域
+    - 白色: 自由空间(未覆盖)
+    - 黑色: 障碍物
+    - 绿色: 已覆盖区域
+    - 蓝色线: 覆盖路径
+    - 青色箭头: 前进方向
+    - 绿色圆: 起点
+    - 红色圆: 终点
+
+    参数:
+        grid_map: GridMap 对象
+        path: 机器人路径 [(x,y), ...]
+        title: 图标题
+        save_path: 保存路径
+        show_start: 是否显示起点和终点
+        arrow_interval: 箭头间隔（每隔多少步画一个箭头）
+    """
+    fig, ax = plt.subplots(1, 1, figsize=(12, 8))
+
+    h, w = grid_map.grid.shape
+    img = np.zeros((h, w, 3), dtype=np.float32)
+
+    img[grid_map.grid == GridMap.UNKNOWN] = [0.65, 0.65, 0.65]   # 灰色
+    img[grid_map.grid == GridMap.FREE] = [1.0, 1.0, 1.0]          # 白色
+    img[grid_map.grid == GridMap.OBSTACLE] = [0.1, 0.1, 0.1]      # 深灰
+    img[grid_map.grid == GridMap.COVERED] = [0.5, 0.9, 0.5]       # 绿色
+
+    ax.imshow(img, origin='lower', interpolation='nearest')
+
+    # 绘制网格线
+    _draw_grid_lines(ax, h, w)
+
+    # 绘制覆盖路径和方向箭头
+    if path and len(path) > 1:
+        px = [p[0] for p in path]
+        py = [p[1] for p in path]
+        
+        # 绘制路径线（渐变颜色）
+        for i in range(len(px) - 1):
+            ratio = i / (len(px) - 1)
+            color = (0.2 + ratio * 0.6, 0.4 + ratio * 0.4, 0.8)  # 从深蓝到浅蓝
+            ax.plot([px[i], px[i+1]], [py[i], py[i+1]], 
+                    color=color, linewidth=1.5, alpha=0.9)
+        
+        # 绘制方向箭头
+        for i in range(0, len(path) - 1, arrow_interval):
+            x1, y1 = path[i]
+            x2, y2 = path[i + 1]
+            
+            # 计算箭头方向
+            dx = x2 - x1
+            dy = y2 - y1
+            length = (dx**2 + dy**2)**0.5
+            if length > 0:
+                # 箭头位置（稍微偏移以避免重叠）
+                offset = 0.2
+                ax.annotate(
+                    '', 
+                    xy=(x2 - dx * offset, y2 - dy * offset),
+                    xytext=(x1 + dx * offset, y1 + dy * offset),
+                    arrowprops=dict(
+                        arrowstyle='->',
+                        color='#00bcd4',  # 青色
+                        linewidth=2,
+                        alpha=0.9,
+                        shrinkA=3,
+                        shrinkB=3
+                    ),
+                    zorder=4
+                )
+            
+            # 添加步数标签
+            if i % (arrow_interval * 2) == 0:
+                ax.text(x1, y1 - 0.3, str(i), 
+                        fontsize=7, ha='center', va='top', 
+                        color='darkblue', fontweight='bold',
+                        bbox=dict(facecolor='white', alpha=0.7, pad=1))
+
+    # 标记起点和终点
+    if show_start and path and len(path) > 0:
+        ax.plot(path[0][0], path[0][1], 'o', color='lime',
+                markersize=12, markeredgecolor='darkgreen',
+                markeredgewidth=1.5, label='Start', zorder=5)
+        ax.text(path[0][0] + 0.4, path[0][1], 'Start', 
+                fontsize=8, ha='left', va='center', color='darkgreen')
+        
+        if len(path) > 1:
+            ax.plot(path[-1][0], path[-1][1], 's', color='red',
+                    markersize=12, markeredgecolor='darkred',
+                    markeredgewidth=1.5, label='End', zorder=5)
+            ax.text(path[-1][0] + 0.4, path[-1][1], f'End (step {len(path)-1})', 
+                    fontsize=8, ha='left', va='center', color='darkred')
 
     ax.set_title(title, fontweight='bold')
     ax.set_xlabel('X (grid)')
@@ -270,7 +384,7 @@ def plot_hcpp_cells(grid_map, cts, path, r1, title="HCPP Cell Decomposition",
     img[grid_map.grid == GridMap.OBSTACLE] = [0.15, 0.15, 0.15]
     img[grid_map.grid == GridMap.COVERED] = [0.7, 0.95, 0.7]
 
-    ax.imshow(img, origin='lower', interpolation='bilinear')
+    ax.imshow(img, origin='lower', interpolation='nearest')
 
     # 网格线
     _draw_grid_lines(ax, h, w)
@@ -398,7 +512,7 @@ def plot_scenario_comparison(scenario_results, save_dir="results"):
             img[algo_grid.grid == GridMap.OBSTACLE] = [0.1, 0.1, 0.1]
             img[algo_grid.grid == GridMap.COVERED]  = [0.5, 0.9, 0.5]
 
-            ax.imshow(img, origin='lower', interpolation='bilinear')
+            ax.imshow(img, origin='lower', interpolation='nearest')
 
             # 绘制网格线
             _draw_grid_lines(ax, h, w)

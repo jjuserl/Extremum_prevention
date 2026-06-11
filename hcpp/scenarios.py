@@ -15,10 +15,64 @@ class ScenarioGenerator:
     """生成实验评估场景"""
 
     @staticmethod
-    def scenario1_random(width=30, height=30, num_obstacles=5):
+    def _find_valid_perimeter_start(grid, seed=42):
+        """
+        在地图最外围寻找一个有效的非障碍物起点
+        优先寻找角落，然后是边的中点
+        """
+        width, height = grid.width, grid.height
+        rng = np.random.RandomState(seed)
+
+        # 定义外围候选点：角落→边中点→随机外围点
+        candidates = []
+
+        # 角落点
+        corners = [(0, 0), (0, height-1), (width-1, 0), (width-1, height-1)]
+        for gx, gy in corners:
+            if grid.is_valid(gx, gy) and not grid.is_obstacle(gx, gy):
+                candidates.append((gx, gy))
+
+        # 边中点
+        midpoints = [(width//2, 0), (width//2, height-1), 
+                    (0, height//2), (width-1, height//2)]
+        for gx, gy in midpoints:
+            if grid.is_valid(gx, gy) and not grid.is_obstacle(gx, gy):
+                candidates.append((gx, gy))
+
+        # 随机外围点
+        perimeter = []
+        for gx in range(width):
+            perimeter.append((gx, 0))
+            perimeter.append((gx, height-1))
+        for gy in range(1, height-1):
+            perimeter.append((0, gy))
+            perimeter.append((width-1, gy))
+
+        # 打乱顺序
+        rng.shuffle(perimeter)
+        for gx, gy in perimeter:
+            if grid.is_valid(gx, gy) and not grid.is_obstacle(gx, gy):
+                candidates.append((gx, gy))
+
+        # 去重（保持顺序以维护优先级：角落→边中点→随机外围点）
+        candidates = list(dict.fromkeys(candidates))
+        if candidates:
+            return candidates[0]
+
+        # 极端情况：所有外围都是障碍物
+        # 寻找任意非障碍物点
+        for gx in range(width):
+            for gy in range(height):
+                if grid.is_valid(gx, gy) and not grid.is_obstacle(gx, gy):
+                    return (gx, gy)
+
+        return (width//2, height//2)  # 最后退路
+
+    @staticmethod
+    def scenario1_random(width=10, height=10, num_obstacles=3):
         """
         场景 1：随机障碍物
-        在 300x200 地图上随机放置矩形障碍物，
+        随机放置矩形障碍物（格子组合），
         边界区域保留为自由空间
         """
         grid = GridMap(width, height, resolution=1.0)
@@ -28,38 +82,39 @@ class ScenarioGenerator:
         grid.grid[:, 0:int(0.1*width)] = GridMap.FREE
         grid.grid[:, int(0.9*width):] = GridMap.FREE
 
-        # 放置随机障碍物
+        # 放置随机方块障碍物（以 (ox,oy) 为中心，对称扩展）
         rng = np.random.RandomState(42)
         for _ in range(num_obstacles):
             ox = rng.randint(int(0.15*width), int(0.85*width))
             oy = rng.randint(int(0.15*height), int(0.85*height))
-            o_size = rng.randint(2, 4)
-            for dx in range(-o_size, o_size + 1):
-                for dy in range(-o_size // 2, o_size // 2 + 1):
+            size = rng.randint(1, 3)   # 方块半边长 (2*size+1) 格
+            for dx in range(-size, size + 1):
+                for dy in range(-size, size + 1):
                     if grid.is_valid(ox + dx, oy + dy):
                         grid.set_obstacle(ox + dx, oy + dy)
 
-        return grid, (int(0.05*width), int(0.5*height))
+        start_pos = ScenarioGenerator._find_valid_perimeter_start(grid, seed=42)
+        return grid, start_pos
 
     @staticmethod
     def scenario2_sparse(width=30, height=30, num_obstacles=2):
         """
         场景 2：稀疏障碍物
-        随机放置少量圆形障碍物
+        随机放置少量方块障碍物
         """
         grid = GridMap(width, height, resolution=1.0)
         rng = np.random.RandomState(123)
         for _ in range(num_obstacles):
             ox = rng.randint(int(0.1*width), int(0.9*width))
             oy = rng.randint(int(0.1*height), int(0.9*height))
-            o_size = rng.randint(2, 4)
-            for dx in range(-o_size, o_size + 1):
-                for dy in range(-o_size, o_size + 1):
-                    r = np.sqrt(dx**2 + dy**2)
-                    if r <= o_size and grid.is_valid(ox + dx, oy + dy):
+            size = rng.randint(2, 3)   # 方块半边长 (2*size+1) 格
+            for dx in range(-size, size + 1):
+                for dy in range(-size, size + 1):
+                    if grid.is_valid(ox + dx, oy + dy):
                         grid.set_obstacle(ox + dx, oy + dy)
 
-        return grid, (int(0.05*width), int(0.5*height))
+        start_pos = ScenarioGenerator._find_valid_perimeter_start(grid, seed=123)
+        return grid, start_pos
 
     @staticmethod
     def scenario3_dense(width=30, height=30, num_obstacles=5):
@@ -78,28 +133,29 @@ class ScenarioGenerator:
                     if grid.is_valid(ox + dx, oy + dy):
                         grid.set_obstacle(ox + dx, oy + dy)
 
-        return grid, (int(0.05*width), int(0.5*height))
+        start_pos = ScenarioGenerator._find_valid_perimeter_start(grid, seed=456)
+        return grid, start_pos
 
     @staticmethod
     def scenario4_columns(width=30, height=30):
         """
         场景 4：柱状障碍物
-        在网格状排列的圆形柱体
+        在网格状排列的方形柱体（3x3格子）
         """
         grid = GridMap(width, height, resolution=1.0)
         col_spacing_x = 10  # 列间距
         col_spacing_y = 10  # 行间距
-        col_radius = 2  # 柱子半径
+        size = 1  # 柱子半边长 (3x3 方块)
 
         for gx in range(col_spacing_x, width - col_spacing_x, col_spacing_x):
             for gy in range(col_spacing_y, height - col_spacing_y, col_spacing_y):
-                for dx in range(-col_radius, col_radius + 1):
-                    for dy in range(-col_radius, col_radius + 1):
-                        if dx**2 + dy**2 <= col_radius**2:
-                            if grid.is_valid(gx + dx, gy + dy):
-                                grid.set_obstacle(gx + dx, gy + dy)
+                for dx in range(-size, size + 1):
+                    for dy in range(-size, size + 1):
+                        if grid.is_valid(gx + dx, gy + dy):
+                            grid.set_obstacle(gx + dx, gy + dy)
 
-        return grid, (2, height // 2)
+        start_pos = ScenarioGenerator._find_valid_perimeter_start(grid, seed=789)
+        return grid, start_pos
 
     @staticmethod
     def scenario5_walls(width=30, height=30):
@@ -131,7 +187,8 @@ class ScenarioGenerator:
                         if grid.is_valid(wx + dx, gy):
                             grid.set_obstacle(wx + dx, gy)
 
-        return grid, (2, 10)
+        start_pos = ScenarioGenerator._find_valid_perimeter_start(grid, seed=987)
+        return grid, start_pos
 
     @staticmethod
     def scenario6_maze(width=30, height=30):
@@ -159,7 +216,8 @@ class ScenarioGenerator:
                         if grid.is_valid(x_pos + dx, gy):
                             grid.set_obstacle(x_pos + dx, gy)
 
-        return grid, (2, 2)
+        start_pos = ScenarioGenerator._find_valid_perimeter_start(grid, seed=654)
+        return grid, start_pos
 
     @staticmethod
     def scenario7_corner(width=30, height=30):
@@ -168,38 +226,36 @@ class ScenarioGenerator:
         障碍物集中在四个角落和边缘区域
         """
         grid = GridMap(width, height, resolution=1.0)
-        obs_size = 3
+        size = 2  # 角落障碍物半边长 (5x5 方块)
 
         # 四个角落的障碍物
         corners = [
-            (obs_size, obs_size),
-            (width - obs_size - 1, obs_size),
-            (obs_size, height - obs_size - 1),
-            (width - obs_size - 1, height - obs_size - 1),
+            (size + 1, size + 1),
+            (width - size - 2, size + 1),
+            (size + 1, height - size - 2),
+            (width - size - 2, height - size - 2),
         ]
         for cx, cy in corners:
-            for dx in range(-obs_size + 1, obs_size):
-                for dy in range(-obs_size + 1, obs_size):
-                    if dx**2 + dy**2 <= obs_size**2:
-                        if grid.is_valid(cx + dx, cy + dy):
-                            grid.set_obstacle(cx + dx, cy + dy)
+            for dx in range(-size, size + 1):
+                for dy in range(-size, size + 1):
+                    if grid.is_valid(cx + dx, cy + dy):
+                        grid.set_obstacle(cx + dx, cy + dy)
 
-        # 边缘障碍物
+        # 边缘障碍物（1x1 方块间隔放置）
         for gx in range(0, width, 6):
-            for dy in range(1):
-                if grid.is_valid(gx, dy):
-                    grid.set_obstacle(gx, dy)
-                if grid.is_valid(gx, height - 1 - dy):
-                    grid.set_obstacle(gx, height - 1 - dy)
+            if grid.is_valid(gx, 0):
+                grid.set_obstacle(gx, 0)
+            if grid.is_valid(gx, height - 1):
+                grid.set_obstacle(gx, height - 1)
 
         for gy in range(0, height, 6):
-            for dx in range(1):
-                if grid.is_valid(dx, gy):
-                    grid.set_obstacle(dx, gy)
-                if grid.is_valid(width - 1 - dx, gy):
-                    grid.set_obstacle(width - 1 - dx, gy)
+            if grid.is_valid(0, gy):
+                grid.set_obstacle(0, gy)
+            if grid.is_valid(width - 1, gy):
+                grid.set_obstacle(width - 1, gy)
 
-        return grid, (width // 2, height // 2)
+        start_pos = ScenarioGenerator._find_valid_perimeter_start(grid, seed=321)
+        return grid, start_pos
 
     @staticmethod
     def scenario8_rooms(width=30, height=30):
@@ -239,32 +295,45 @@ class ScenarioGenerator:
                     if grid.is_valid(gx, gy):
                         grid.set_obstacle(gx, gy)
 
-        return grid, (wall_thickness + 2, wall_thickness + 2)
+        start_pos = ScenarioGenerator._find_valid_perimeter_start(grid, seed=135)
+        return grid, start_pos
 
     @staticmethod
     def scenario_island(width=30, height=30):
         """
-        岛屿场景：中心有一个大型不规则障碍物，周围是自由空间
+        岛屿场景：中心有一个大型不规则障碍物（格子组合），周围是自由空间
         30m x 30m 地图
         """
         grid = GridMap(width, height, resolution=1.0)
         island_cx = width // 2
         island_cy = height // 2
-        island_radius = 6
+        size = 5  # 岛屿半边长：先铺 11x11 方块，再削角
 
-        # 创建不规则形状的岛屿
-        rng = np.random.RandomState(789)
-        for gx in range(island_cx - island_radius, island_cx + island_radius):
-            for gy in range(island_cy - island_radius, island_cy + island_radius):
-                dx = gx - island_cx
-                dy = gy - island_cy
-                dist = np.sqrt(dx**2 + dy**2)
-                noise = rng.uniform(-1, 1)
-                if dist + noise < island_radius:
-                    if grid.is_valid(gx, gy):
-                        grid.set_obstacle(gx, gy)
+        for dx in range(-size, size + 1):
+            for dy in range(-size, size + 1):
+                gx = island_cx + dx
+                gy = island_cy + dy
+                if not grid.is_valid(gx, gy):
+                    continue
+                # 削去四角，制造不规则形状
+                if abs(dx) == size and abs(dy) == size:
+                    continue
+                if abs(dx) >= size - 1 and abs(dy) >= size - 1:
+                    continue
+                grid.set_obstacle(gx, gy)
 
-        return grid, (2, height // 2)
+        # 添加三个突出的格子（1x1 方块），制造不规则外观
+        bumps = [
+            (island_cx - size - 1, island_cy),
+            (island_cx + size + 1, island_cy),
+            (island_cx, island_cy - size - 1),
+        ]
+        for gx, gy in bumps:
+            if grid.is_valid(gx, gy):
+                grid.set_obstacle(gx, gy)
+
+        start_pos = ScenarioGenerator._find_valid_perimeter_start(grid, seed=246)
+        return grid, start_pos
 
     @staticmethod
     def scenario_indoor(width=30, height=30):
@@ -308,7 +377,8 @@ class ScenarioGenerator:
                     if grid.is_valid(gx + dx, gy + dy):
                         grid.set_free(gx + dx, gy + dy)
 
-        return grid, (wall_thickness + 1, wall_thickness + 1)
+        start_pos = ScenarioGenerator._find_valid_perimeter_start(grid, seed=864)
+        return grid, start_pos
 
     @staticmethod
     def _add_wall(grid, x0, y0, x1, y1):
